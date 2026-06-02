@@ -170,6 +170,7 @@ button {
   align-items: center;
   justify-self: center;
   gap: 14px;
+  width: min(980px, 100%);
   min-height: 78px;
   padding: 12px 18px;
   border: 1px solid rgba(139, 144, 255, 0.13);
@@ -180,6 +181,74 @@ button {
     0 30px 70px rgba(105, 102, 255, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(18px);
+}
+
+.scene-input-group {
+  display: grid;
+  gap: 8px;
+  min-width: min(420px, 42vw);
+  flex: 1 1 420px;
+}
+
+.scene-input-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid rgba(139, 144, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(13, 20, 32, 0.36);
+}
+
+.scene-input-field span {
+  flex: 0 0 auto;
+  color: rgba(169, 176, 195, 0.56);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.scene-input-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: rgba(237, 241, 255, 0.9);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.scene-input-field input::placeholder {
+  color: rgba(171, 179, 201, 0.34);
+}
+
+.scene-input-field:focus-within {
+  border-color: rgba(126, 120, 255, 0.48);
+  box-shadow: 0 0 0 3px rgba(105, 102, 255, 0.12);
+}
+
+.quick-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.quick-scenes button {
+  min-height: 28px;
+  border: 1px solid rgba(139, 144, 255, 0.14);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(207, 214, 236, 0.78);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.quick-scenes button:hover {
+  border-color: rgba(126, 120, 255, 0.34);
+  color: #f0efff;
 }
 
 .select-field {
@@ -536,6 +605,67 @@ button {
   margin: 9px 0 0;
   overflow-wrap: anywhere;
   line-height: 1.55;
+}
+
+.rag-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 9px;
+  width: min(860px, 92vw);
+  margin: 22px auto 0;
+  padding: 14px 18px;
+  border: 1px solid rgba(139, 144, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(24, 34, 50, 0.5);
+  color: rgba(237, 241, 255, 0.74);
+  backdrop-filter: blur(12px);
+}
+
+.rag-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.rag-row > span,
+.history-word-tags + span {
+  color: rgba(171, 179, 201, 0.58);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.rag-row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+
+.rag-tags,
+.history-word-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rag-tags span,
+.history-word-tags span {
+  min-height: 26px;
+  border: 1px solid rgba(139, 144, 255, 0.14);
+  border-radius: 8px;
+  padding: 4px 9px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(207, 214, 236, 0.82);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.rag-tags.strong span,
+.history-word-tags.strong span {
+  border-color: rgba(126, 120, 255, 0.34);
+  color: #f0efff;
+  box-shadow: 0 0 16px rgba(105, 102, 255, 0.12);
 }
 
 .grading-panel {
@@ -1076,6 +1206,20 @@ button {
     gap: 8px;
     min-height: 0;
     padding: 10px;
+  }
+
+  .scene-input-group {
+    min-width: 100%;
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .scene-input-field {
+    min-height: 42px;
+  }
+
+  .quick-scenes button {
+    flex: 1 1 calc(50% - 8px);
   }
 
   .select-field {

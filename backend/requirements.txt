@@ -3,6 +3,8 @@ uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.36
 PyMySQL==1.1.1
 httpx==0.28.1
+faiss-cpu
+numpy
 pydantic==2.10.4
 pydantic-settings==2.7.0
 python-dotenv==1.0.1

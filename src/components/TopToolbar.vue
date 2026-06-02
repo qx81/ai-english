@@ -1,18 +1,16 @@
 <script setup>
+const quickScenes = ['酒店入住', '餐厅点餐', '机场登机', '面试现场']
+
 defineProps({
   book: {
     type: [Number, String],
     required: true,
   },
-  scene: {
-    type: [Number, String],
-    required: true,
+  sceneText: {
+    type: String,
+    default: '',
   },
   wordBooks: {
-    type: Array,
-    default: () => [],
-  },
-  scenes: {
     type: Array,
     default: () => [],
   },
@@ -22,7 +20,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['update:book', 'update:scene', 'open-history', 'start'])
+const emit = defineEmits(['update:book', 'update:sceneText', 'open-history', 'start'])
 </script>
 
 <template>
@@ -47,16 +45,31 @@ const emit = defineEmits(['update:book', 'update:scene', 'open-history', 'start'
         </select>
       </label>
 
-      <label class="select-field">
-        <span>场景</span>
-        <select
-          :value="scene"
-          :disabled="loading"
-          @change="emit('update:scene', Number($event.target.value))"
-        >
-          <option v-for="item in scenes" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-      </label>
+      <div class="scene-input-group">
+        <label class="scene-input-field">
+          <span>场景</span>
+          <input
+            :value="sceneText"
+            :disabled="loading"
+            type="text"
+            maxlength="255"
+            placeholder="请输入你想练习的英语场景，例如：模拟一个面试的现场"
+            @input="emit('update:sceneText', $event.target.value)"
+          />
+        </label>
+
+        <div class="quick-scenes" aria-label="快捷场景">
+          <button
+            v-for="item in quickScenes"
+            :key="item"
+            type="button"
+            :disabled="loading"
+            @click="emit('update:sceneText', item)"
+          >
+            {{ item }}
+          </button>
+        </div>
+      </div>
 
       <div class="chapter-chip">第 14 章</div>
 

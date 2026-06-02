@@ -133,6 +133,7 @@ const wordBooks = ref(fallbackWordBooks)
 const historyRecords = ref(fallbackHistory)
 const selectedBookId = ref(1)
 const selectedSceneId = ref(1)
+const sceneText = ref('面试现场')
 const isHistoryOpen = ref(false)
 const hiddenInput = ref(null)
 const currentSentence = ref(markSentenceSource(fallbackSentences[0], 'fallback'))
@@ -174,6 +175,7 @@ async function initializePage() {
     wordBooks.value = wordBookResult?.length ? wordBookResult : fallbackWordBooks
     selectedSceneId.value = scenes.value[0]?.id ?? 1
     selectedBookId.value = wordBooks.value[0]?.id ?? 1
+    sceneText.value = scenes.value[0]?.name || sceneText.value
     clearError()
   } catch (error) {
     scenes.value = fallbackScenes
@@ -200,6 +202,7 @@ async function loadPracticeSentence({ preferApi, advanceFallback }) {
   try {
     if (preferApi) {
       const response = await generatePracticeSentence({
+        scene_text: sceneText.value,
         scene_id: selectedSceneId.value,
         word_book_id: selectedBookId.value,
       })
@@ -242,10 +245,13 @@ function normalizePracticeSentence(sentence) {
   return {
     record_id: sentence.record_id,
     scene: sentence.scene,
+    scene_text: sentence.scene_text || sentence.scene || '',
     word_book: sentence.word_book,
     original_sentence: sentence.original_sentence || '',
     chinese_sentence: sentence.chinese_sentence || getFallbackTranslation(sentence.original_sentence),
     generation_source: sentence.generation_source || 'local',
+    retrieved_words: sentence.retrieved_words || [],
+    used_words: sentence.used_words || [],
     tokens: sentence.tokens || [],
   }
 }
@@ -271,6 +277,7 @@ function syncSelectedBySentence(sentence) {
   const scene = scenes.value.find((item) => item.name === sentence.scene)
   const book = wordBooks.value.find((item) => item.name === sentence.word_book)
   if (scene) selectedSceneId.value = scene.id
+  sceneText.value = sentence.scene_text || sentence.scene || sceneText.value
   if (book) selectedBookId.value = book.id
 }
 
@@ -419,6 +426,7 @@ function normalizeSubmitResult(result) {
     corrected_sentence: result.corrected_sentence,
     ai_feedback: result.ai_feedback,
     scene: currentSentence.value.scene,
+    scene_text: currentSentence.value.scene_text || currentSentence.value.scene,
     word_book: currentSentence.value.word_book,
     score: result.score,
     detail: result.detail,
@@ -447,6 +455,7 @@ function calculateFallbackResult() {
     corrected_sentence: currentSentence.value.original_sentence,
     ai_feedback: 'AI 评分暂时不可用，本次仅使用填词准确率评分。',
     scene: currentSentence.value.scene,
+    scene_text: currentSentence.value.scene_text || currentSentence.value.scene,
     word_book: currentSentence.value.word_book,
   }
 }
@@ -477,7 +486,10 @@ function appendHistory(result) {
   historyRecords.value.unshift({
     record_id: Date.now(),
     scene: result.scene,
+    scene_text: result.scene_text,
     word_book: result.word_book,
+    retrieved_words: currentSentence.value.retrieved_words || [],
+    used_words: currentSentence.value.used_words || [],
     original_sentence: result.original_sentence,
     reconstructed_sentence: result.reconstructed_sentence,
     corrected_sentence: result.corrected_sentence,
@@ -532,9 +544,8 @@ onBeforeUnmount(() => window.clearInterval(timerId))
   <main class="app-shell" @click="focusHiddenInput">
     <TopToolbar
       v-model:book="selectedBookId"
-      v-model:scene="selectedSceneId"
+      v-model:scene-text="sceneText"
       :word-books="wordBooks"
-      :scenes="scenes"
       :loading="isLoading"
       @open-history="openHistory"
       @start="startPractice"
@@ -556,6 +567,27 @@ onBeforeUnmount(() => window.clearInterval(timerId))
         @select-blank="selectBlank"
         @focus-input="focusHiddenInput"
       />
+
+      <div v-if="currentSentence.scene_text || currentSentence.retrieved_words?.length || currentSentence.used_words?.length" class="rag-panel">
+        <div v-if="currentSentence.scene_text" class="rag-row">
+          <span>当前场景</span>
+          <p>{{ currentSentence.scene_text }}</p>
+        </div>
+        <div v-if="currentSentence.retrieved_words?.length" class="rag-row">
+          <span>检索词</span>
+          <div class="rag-tags">
+            <span v-for="item in currentSentence.retrieved_words" :key="`${item.word}-${item.word_id}`">
+              {{ item.word }}
+            </span>
+          </div>
+        </div>
+        <div v-if="currentSentence.used_words?.length" class="rag-row">
+          <span>使用词</span>
+          <div class="rag-tags strong">
+            <span v-for="word in currentSentence.used_words" :key="word">{{ word }}</span>
+          </div>
+        </div>
+      </div>
 
       <div v-if="false && latestResult" class="result-panel">
         <span>本句结果</span>

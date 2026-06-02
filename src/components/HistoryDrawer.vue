@@ -123,11 +123,14 @@ function toggleRecord(recordId) {
 function normalizeHistoryList(list) {
   return list.map((item) => ({
     record_id: item.record_id ?? item.id,
-    scene: item.scene,
+    scene: item.scene_text || item.scene,
+    scene_text: item.scene_text,
     scene_id: item.scene_id,
     word_book: item.word_book,
     word_book_id: item.word_book_id,
     original_sentence: item.original_sentence,
+    retrieved_words: item.retrieved_words || [],
+    used_words: item.used_words || [],
     reconstructed_sentence: item.reconstructed_sentence,
     corrected_sentence: item.corrected_sentence,
     ai_feedback: item.ai_feedback,

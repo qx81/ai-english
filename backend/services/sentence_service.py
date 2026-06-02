@@ -73,10 +73,10 @@ LOCAL_TRANSLATIONS = {
 }
 
 
-def pick_local_sentence(scene_name: str) -> tuple[str, str, str]:
+def pick_local_sentence(scene_name: str) -> tuple[str, str, str, list[str]]:
     sentences = LOCAL_SENTENCES.get(scene_name, LOCAL_SENTENCES["酒店"])
     sentence = random.choice(sentences)
-    return sentence, LOCAL_TRANSLATIONS.get(sentence, ""), "local"
+    return sentence, LOCAL_TRANSLATIONS.get(sentence, ""), "local", []
 
 
 def build_sentence(
@@ -85,17 +85,30 @@ def build_sentence(
     scene_prompt: str,
     word_book_name: str,
     target_words: list[str],
-) -> tuple[str, str, str]:
+    retrieved_words: list[dict] | None = None,
+) -> tuple[str, str, str, list[str]]:
     ai_result = generate_sentence_with_ai(
         scene_name=scene_name,
         scene_prompt=scene_prompt,
         word_book_name=word_book_name,
         target_words=target_words,
+        retrieved_words=retrieved_words or [],
     )
     if ai_result:
-        return ai_result["sentence"], ai_result.get("translation", ""), "ai"
+        return (
+            ai_result["sentence"],
+            ai_result.get("translation", ""),
+            "ai",
+            normalize_used_words(ai_result.get("used_words")),
+        )
 
     return pick_local_sentence(scene_name)
+
+
+def normalize_used_words(used_words: object) -> list[str]:
+    if not isinstance(used_words, list):
+        return []
+    return [str(word).strip() for word in used_words if str(word).strip()]
 
 
 def tokenize_sentence(sentence: str) -> tuple[list[dict], dict[str, str]]:

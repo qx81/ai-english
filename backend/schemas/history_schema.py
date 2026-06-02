@@ -4,10 +4,13 @@ from pydantic import BaseModel
 class HistoryItem(BaseModel):
     id: int
     scene: str | None
+    scene_text: str | None = None
     scene_id: int | None
     word_book: str | None
     word_book_id: int | None
     original_sentence: str
+    retrieved_words: list[dict] | None = None
+    used_words: list[str] | None = None
     reconstructed_sentence: str | None = None
     user_answers: dict[str, str] | None
     score: int

@@ -30,6 +30,7 @@ def list_history(
         query = query.filter(
             or_(
                 PracticeRecord.original_sentence.like(like_keyword),
+                PracticeRecord.scene_text.like(like_keyword),
                 cast(PracticeRecord.user_answers, String).like(like_keyword),
             )
         )
@@ -60,10 +61,13 @@ def list_history(
             {
                 "id": record.id,
                 "scene": record.scene.name if record.scene else None,
+                "scene_text": record.scene_text,
                 "scene_id": record.scene_id,
                 "word_book": record.word_book.name if record.word_book else None,
                 "word_book_id": record.word_book_id,
                 "original_sentence": record.original_sentence,
+                "retrieved_words": record.retrieved_words or [],
+                "used_words": record.used_words or [],
                 "reconstructed_sentence": record.reconstructed_sentence,
                 "user_answers": record.user_answers or {},
                 "score": record.score,

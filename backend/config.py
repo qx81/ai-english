@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ai_base_url: str = "https://api.example.com/v1"
     ai_model: str = "your-model-name"
     ai_timeout_seconds: float = 20.0
+    vector_store_type: str = "faiss"
+    embedding_api_key: str | None = None
+    embedding_base_url: str = "https://api.example.com/v1"
+    embedding_model: str = "your-embedding-model"
 
     model_config = SettingsConfigDict(
         env_file=(PROJECT_DIR / ".env", BACKEND_DIR / ".env"),

@@ -2,7 +2,8 @@ from pydantic import BaseModel, Field
 
 
 class PracticeGenerateIn(BaseModel):
-    scene_id: int
+    scene_text: str | None = None
+    scene_id: int | None = None
     word_book_id: int
 
 
@@ -15,10 +16,13 @@ class TokenOut(BaseModel):
 class PracticeGenerateOut(BaseModel):
     record_id: int
     scene: str
+    scene_text: str = ""
     word_book: str
     original_sentence: str
     chinese_sentence: str = ""
     generation_source: str = "local"
+    retrieved_words: list[dict] = Field(default_factory=list)
+    used_words: list[str] = Field(default_factory=list)
     tokens: list[TokenOut]
 
 

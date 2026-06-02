@@ -9,33 +9,49 @@ from models.word import Word
 from models.word_book import WordBook
 from services.ai_grading_service import grade_sentence_by_ai
 from services.sentence_service import build_sentence, reconstruct_sentence, tokenize_sentence
+from services.word_retrieval_service import retrieve_words_by_scene
 
 
-def generate_practice(db: Session, scene_id: int, word_book_id: int) -> PracticeRecord:
-    scene = db.get(ScenePrompt, scene_id)
+def generate_practice(
+    db: Session,
+    *,
+    word_book_id: int,
+    scene_text: str | None = None,
+    scene_id: int | None = None,
+) -> PracticeRecord:
+    normalized_scene_text = (scene_text or "").strip()
+    scene = db.get(ScenePrompt, scene_id) if scene_id else None
     word_book = db.get(WordBook, word_book_id)
 
-    if scene is None:
+    if not normalized_scene_text and scene_id is None:
+        raise HTTPException(status_code=400, detail="请输入练习场景")
+    if not normalized_scene_text and scene is None:
         raise HTTPException(status_code=404, detail="场景不存在")
     if word_book is None:
         raise HTTPException(status_code=404, detail="词库不存在")
 
-    words = db.query(Word).filter(Word.word_book_id == word_book_id).all()
-    target_words = random.sample(words, k=min(len(words), 5)) if words else []
-    sentence, chinese_sentence, generation_source = build_sentence(
-        scene_name=scene.name,
-        scene_prompt=scene.prompt,
+    effective_scene_text = normalized_scene_text or scene.name
+    retrieved_words = retrieve_words_for_generation(db, effective_scene_text, word_book_id)
+    target_words = select_target_words(retrieved_words)
+
+    sentence, chinese_sentence, generation_source, used_words = build_sentence(
+        scene_name=effective_scene_text,
+        scene_prompt=effective_scene_text,
         word_book_name=word_book.name,
-        target_words=[item.word for item in target_words],
+        target_words=target_words,
+        retrieved_words=retrieved_words,
     )
     display_tokens, blank_answers = tokenize_sentence(sentence)
 
     record = PracticeRecord(
-        scene_id=scene.id,
+        scene_id=scene.id if scene else None,
         word_book_id=word_book.id,
+        scene_text=effective_scene_text,
         original_sentence=sentence,
         display_tokens=display_tokens,
         blank_answers=blank_answers,
+        retrieved_words=simplify_retrieved_words(retrieved_words),
+        used_words=used_words,
         user_answers={},
     )
     db.add(record)
@@ -44,6 +60,63 @@ def generate_practice(db: Session, scene_id: int, word_book_id: int) -> Practice
     record.chinese_sentence = chinese_sentence
     record.generation_source = generation_source
     return record
+
+
+def retrieve_words_for_generation(db: Session, scene_text: str, word_book_id: int) -> list[dict]:
+    try:
+        return run_async_retrieval(scene_text, word_book_id, top_k=10)
+    except Exception as exc:
+        print(f"Word retrieval failed, using MySQL fallback words: {exc.__class__.__name__}")
+        return get_random_words(db, word_book_id, limit=5)
+
+
+def run_async_retrieval(scene_text: str, word_book_id: int, top_k: int) -> list[dict]:
+    import asyncio
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(retrieve_words_by_scene(scene_text, word_book_id, top_k))
+
+    raise RuntimeError("Synchronous generate endpoint cannot run retrieval inside an active event loop.")
+
+
+def get_random_words(db: Session, word_book_id: int, limit: int = 5) -> list[dict]:
+    words = db.query(Word).filter(Word.word_book_id == word_book_id).all()
+    selected_words = random.sample(words, k=min(len(words), limit)) if words else []
+    return [
+        {
+            "word_id": word.id,
+            "word_book_id": word.word_book_id,
+            "word": word.word,
+            "meaning": word.meaning,
+            "difficulty": word.difficulty,
+            "example": word.example,
+            "score": 0,
+        }
+        for word in selected_words
+    ]
+
+
+def select_target_words(retrieved_words: list[dict]) -> list[str]:
+    words = [str(item.get("word", "")).strip() for item in retrieved_words if item.get("word")]
+    random.shuffle(words)
+    return words[: min(len(words), 5)]
+
+
+def simplify_retrieved_words(retrieved_words: list[dict]) -> list[dict]:
+    return [
+        {
+            "word_id": item.get("word_id"),
+            "word_book_id": item.get("word_book_id"),
+            "word": item.get("word"),
+            "meaning": item.get("meaning"),
+            "difficulty": item.get("difficulty"),
+            "example": item.get("example"),
+            "score": item.get("score"),
+        }
+        for item in retrieved_words
+    ]
 
 
 async def submit_practice(db: Session, record_id: int, answers: dict[str, str]) -> dict:
@@ -73,18 +146,14 @@ async def submit_practice(db: Session, record_id: int, answers: dict[str, str]) 
     ai_result = await grade_sentence_by_ai(
         original_sentence=record.original_sentence,
         reconstructed_sentence=reconstructed_sentence,
-        scene_name=record.scene.name if record.scene else "",
+        scene_name=record.scene_text or (record.scene.name if record.scene else ""),
         word_book_name=record.word_book.name if record.word_book else "",
     )
 
     ai_available = bool(ai_result.get("ai_available"))
     ai_score = ai_result["ai_score"]
     score = ai_score if ai_available else exact_score
-    is_correct = (
-        bool(ai_result["sentence_is_correct"])
-        if ai_available
-        else exact_score >= 80
-    )
+    is_correct = bool(ai_result["sentence_is_correct"]) if ai_available else exact_score >= 80
 
     record.user_answers = answers
     record.reconstructed_sentence = reconstructed_sentence

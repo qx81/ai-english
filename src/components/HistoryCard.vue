@@ -29,6 +29,11 @@ defineEmits(['toggle'])
     </button>
 
     <div v-if="expanded" class="history-detail">
+      <div v-if="record.scene_text || record.scene" class="history-detail-row">
+        <span>用户场景</span>
+        <p>{{ record.scene_text || record.scene }}</p>
+      </div>
+
       <div class="history-detail-row">
         <span>原始句子</span>
         <p>{{ record.original_sentence }}</p>
@@ -55,6 +60,22 @@ defineEmits(['toggle'])
       <div v-if="record.corrected_sentence" class="history-detail-row">
         <span>建议句子</span>
         <p>{{ record.corrected_sentence }}</p>
+      </div>
+
+      <div v-if="record.retrieved_words?.length" class="history-detail-row">
+        <span>检索词</span>
+        <div class="history-word-tags">
+          <span v-for="item in record.retrieved_words" :key="`${item.word}-${item.word_id}`">
+            {{ item.word }}
+          </span>
+        </div>
+      </div>
+
+      <div v-if="record.used_words?.length" class="history-detail-row">
+        <span>使用词</span>
+        <div class="history-word-tags strong">
+          <span v-for="word in record.used_words" :key="word">{{ word }}</span>
+        </div>
       </div>
 
       <div class="answer-grid">
