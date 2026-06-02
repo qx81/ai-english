@@ -34,6 +34,29 @@ defineEmits(['toggle'])
         <p>{{ record.original_sentence }}</p>
       </div>
 
+      <div v-if="record.reconstructed_sentence" class="history-detail-row">
+        <span>用户句子</span>
+        <p>{{ record.reconstructed_sentence }}</p>
+      </div>
+
+      <div v-if="record.ai_feedback" class="history-detail-row">
+        <span>AI 评分</span>
+        <p>
+          {{ record.ai_score ?? 0 }} 分 ·
+          {{ record.sentence_is_correct ? '句子正确' : '需要修改' }}
+        </p>
+      </div>
+
+      <div v-if="record.ai_feedback" class="history-detail-row">
+        <span>AI 反馈</span>
+        <p>{{ record.ai_feedback }}</p>
+      </div>
+
+      <div v-if="record.corrected_sentence" class="history-detail-row">
+        <span>建议句子</span>
+        <p>{{ record.corrected_sentence }}</p>
+      </div>
+
       <div class="answer-grid">
         <div
           v-for="(answer, blankId) in record.user_answers || {}"

@@ -28,5 +28,5 @@ def generate_sentence(payload: PracticeGenerateIn, db: Session = Depends(get_db)
 
 
 @router.post("/submit", response_model=PracticeSubmitOut)
-def submit_sentence(payload: PracticeSubmitIn, db: Session = Depends(get_db)):
-    return submit_practice(db, payload.record_id, payload.answers)
+async def submit_sentence(payload: PracticeSubmitIn, db: Session = Depends(get_db)):
+    return await submit_practice(db, payload.record_id, payload.answers)

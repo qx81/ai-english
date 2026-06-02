@@ -64,9 +64,15 @@ def list_history(
                 "word_book": record.word_book.name if record.word_book else None,
                 "word_book_id": record.word_book_id,
                 "original_sentence": record.original_sentence,
+                "reconstructed_sentence": record.reconstructed_sentence,
                 "user_answers": record.user_answers or {},
                 "score": record.score,
                 "accuracy": record.accuracy,
+                "exact_score": record.exact_score,
+                "ai_score": record.ai_score,
+                "ai_feedback": record.ai_feedback,
+                "corrected_sentence": record.corrected_sentence,
+                "sentence_is_correct": record.sentence_is_correct,
                 "created_at": record.created_at.strftime("%Y-%m-%d %H:%M:%S"),
             }
             for record in records

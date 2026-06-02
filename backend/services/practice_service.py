@@ -7,7 +7,8 @@ from models.practice_record import PracticeRecord
 from models.scene import ScenePrompt
 from models.word import Word
 from models.word_book import WordBook
-from services.sentence_service import build_sentence, tokenize_sentence
+from services.ai_grading_service import grade_sentence_by_ai
+from services.sentence_service import build_sentence, reconstruct_sentence, tokenize_sentence
 
 
 def generate_practice(db: Session, scene_id: int, word_book_id: int) -> PracticeRecord:
@@ -45,7 +46,7 @@ def generate_practice(db: Session, scene_id: int, word_book_id: int) -> Practice
     return record
 
 
-def submit_practice(db: Session, record_id: int, answers: dict[str, str]) -> dict:
+async def submit_practice(db: Session, record_id: int, answers: dict[str, str]) -> dict:
     record = db.get(PracticeRecord, record_id)
     if record is None:
         raise HTTPException(status_code=404, detail="练习记录不存在")
@@ -67,22 +68,49 @@ def submit_practice(db: Session, record_id: int, answers: dict[str, str]) -> dic
         }
 
     total_count = len(blank_answers)
-    accuracy = round((correct_count / total_count) * 100) if total_count else 0
-    is_correct = total_count > 0 and correct_count == total_count
+    exact_score = round((correct_count / total_count) * 100) if total_count else 0
+    reconstructed_sentence = reconstruct_sentence(record.display_tokens or [], answers)
+    ai_result = await grade_sentence_by_ai(
+        original_sentence=record.original_sentence,
+        reconstructed_sentence=reconstructed_sentence,
+        scene_name=record.scene.name if record.scene else "",
+        word_book_name=record.word_book.name if record.word_book else "",
+    )
+
+    ai_available = bool(ai_result.get("ai_available"))
+    ai_score = ai_result["ai_score"]
+    score = ai_score if ai_available else exact_score
+    is_correct = (
+        bool(ai_result["sentence_is_correct"])
+        if ai_available
+        else exact_score >= 80
+    )
 
     record.user_answers = answers
-    record.score = accuracy
-    record.accuracy = accuracy
+    record.reconstructed_sentence = reconstructed_sentence
+    record.exact_score = exact_score
+    record.ai_score = ai_score
+    record.ai_feedback = ai_result["ai_feedback"]
+    record.corrected_sentence = ai_result["corrected_sentence"]
+    record.sentence_is_correct = bool(ai_result["sentence_is_correct"])
+    record.score = score
+    record.accuracy = exact_score
     record.is_correct = is_correct
     db.commit()
     db.refresh(record)
 
     return {
         "is_correct": is_correct,
-        "score": accuracy,
+        "sentence_is_correct": record.sentence_is_correct,
+        "score": score,
+        "exact_score": exact_score,
+        "ai_score": ai_score,
         "correct_count": correct_count,
         "total_count": total_count,
-        "accuracy": accuracy,
+        "accuracy": exact_score,
         "original_sentence": record.original_sentence,
+        "reconstructed_sentence": reconstructed_sentence,
+        "corrected_sentence": record.corrected_sentence,
+        "ai_feedback": record.ai_feedback,
         "detail": detail,
     }

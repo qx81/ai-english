@@ -35,9 +35,15 @@ class AnswerDetail(BaseModel):
 
 class PracticeSubmitOut(BaseModel):
     is_correct: bool
+    sentence_is_correct: bool
     score: int
+    exact_score: int
+    ai_score: int
     correct_count: int
     total_count: int
     accuracy: int
     original_sentence: str
+    reconstructed_sentence: str
+    corrected_sentence: str | None
+    ai_feedback: str | None
     detail: dict[str, AnswerDetail]

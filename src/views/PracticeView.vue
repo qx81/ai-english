@@ -301,7 +301,7 @@ function selectBlank(blankId) {
 }
 
 function handleKeydown(event) {
-  if (!isStarted.value || !activeBlankId.value || isSubmitting.value || isGenerating.value) {
+  if (!isStarted.value || !activeBlankId.value || isSubmitting.value || isGenerating.value || latestResult.value) {
     return
   }
 
@@ -384,16 +384,11 @@ async function submitSentence() {
 
     applySubmitResult(result)
     appendHistory(result)
-    await loadPracticeSentence({
-      preferApi: currentSentence.value.source !== 'fallback',
-      advanceFallback: true,
-    })
   } catch (error) {
     if (hasLocalAnswers()) {
       const result = calculateFallbackResult()
       applySubmitResult(result)
       appendHistory(result)
-      await loadPracticeSentence({ preferApi: false, advanceFallback: true })
     } else {
       showError(`${getErrorText(error)}，当前接口句子暂时无法评分`)
       focusHiddenInput()
@@ -403,12 +398,26 @@ async function submitSentence() {
   }
 }
 
+async function loadNextSentence() {
+  latestResult.value = null
+  await loadPracticeSentence({
+    preferApi: currentSentence.value.source !== 'fallback',
+    advanceFallback: true,
+  })
+}
+
 function normalizeSubmitResult(result) {
   return {
     correctCount: result.correct_count,
     totalCount: result.total_count,
     accuracy: result.accuracy,
+    exactScore: result.exact_score,
+    aiScore: result.ai_score,
+    sentenceIsCorrect: result.sentence_is_correct,
     original_sentence: result.original_sentence,
+    reconstructed_sentence: result.reconstructed_sentence,
+    corrected_sentence: result.corrected_sentence,
+    ai_feedback: result.ai_feedback,
     scene: currentSentence.value.scene,
     word_book: currentSentence.value.word_book,
     score: result.score,
@@ -429,11 +438,28 @@ function calculateFallbackResult() {
     correctCount,
     totalCount: blankTokens.value.length,
     accuracy,
+    exactScore: accuracy,
+    aiScore: 0,
+    sentenceIsCorrect: accuracy >= 80,
     score: accuracy,
     original_sentence: currentSentence.value.original_sentence,
+    reconstructed_sentence: reconstructCurrentSentence(),
+    corrected_sentence: currentSentence.value.original_sentence,
+    ai_feedback: 'AI 评分暂时不可用，本次仅使用填词准确率评分。',
     scene: currentSentence.value.scene,
     word_book: currentSentence.value.word_book,
   }
+}
+
+function reconstructCurrentSentence() {
+  const parts = currentSentence.value.tokens
+    .map((token) => {
+      if (token.type === 'text') return token.value
+      if (token.type === 'blank') return answers.value[token.blank_id]
+      return ''
+    })
+    .filter((part) => part && String(part).trim())
+  return parts.join(' ').replace(/\s+([.,!?;])/g, '$1')
 }
 
 function applySubmitResult(result) {
@@ -453,6 +479,12 @@ function appendHistory(result) {
     scene: result.scene,
     word_book: result.word_book,
     original_sentence: result.original_sentence,
+    reconstructed_sentence: result.reconstructed_sentence,
+    corrected_sentence: result.corrected_sentence,
+    ai_feedback: result.ai_feedback,
+    exact_score: result.exactScore,
+    ai_score: result.aiScore,
+    sentence_is_correct: result.sentenceIsCorrect,
     score: result.score ?? result.accuracy,
     accuracy: result.accuracy,
     created_at: formatDateTime(new Date()),
@@ -525,13 +557,50 @@ onBeforeUnmount(() => window.clearInterval(timerId))
         @focus-input="focusHiddenInput"
       />
 
-      <div v-if="latestResult" class="result-panel">
+      <div v-if="false && latestResult" class="result-panel">
         <span>本句结果</span>
         <strong>{{ latestResult.accuracy }}%</strong>
         <p>
           正确 {{ latestResult.correctCount }}/{{ latestResult.totalCount }} ·
           {{ latestResult.original_sentence }}
         </p>
+      </div>
+
+      <div v-if="latestResult" class="result-panel grading-panel">
+        <div class="grading-head">
+          <span>AI 评分结果</span>
+          <strong>{{ latestResult.score }}</strong>
+        </div>
+
+        <div class="grading-metrics">
+          <div>
+            <span>填空准确率</span>
+            <strong>{{ latestResult.exactScore }}%</strong>
+          </div>
+          <div>
+            <span>AI 评分</span>
+            <strong>{{ latestResult.aiScore }}%</strong>
+          </div>
+          <div>
+            <span>句子判断</span>
+            <strong>{{ latestResult.sentenceIsCorrect ? '正确' : '需修改' }}</strong>
+          </div>
+        </div>
+
+        <div class="grading-copy">
+          <span>标准句子</span>
+          <p>{{ latestResult.original_sentence }}</p>
+          <span>你的句子</span>
+          <p>{{ latestResult.reconstructed_sentence }}</p>
+          <span>建议句子</span>
+          <p>{{ latestResult.corrected_sentence }}</p>
+          <span>AI 反馈</span>
+          <p>{{ latestResult.ai_feedback }}</p>
+        </div>
+
+        <button class="next-sentence-button" type="button" :disabled="isLoading" @click.stop="loadNextSentence">
+          下一句
+        </button>
       </div>
 
       <input

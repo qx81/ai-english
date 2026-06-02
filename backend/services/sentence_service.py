@@ -119,3 +119,22 @@ def tokenize_sentence(sentence: str) -> tuple[list[dict], dict[str, str]]:
         blank_id += 1
 
     return display_tokens, blank_answers
+
+
+def reconstruct_sentence(display_tokens: list[dict], user_answers: dict) -> str:
+    parts: list[str] = []
+
+    for token in display_tokens:
+        token_type = token.get("type")
+        if token_type == "text":
+            value = token.get("value")
+        elif token_type == "blank":
+            value = user_answers.get(str(token.get("blank_id"))) or user_answers.get(token.get("blank_id"))
+        else:
+            value = None
+
+        if value is not None and str(value).strip():
+            parts.append(str(value).strip())
+
+    sentence = " ".join(parts)
+    return re.sub(r"\s+([.,!?;])", r"\1", sentence).strip()

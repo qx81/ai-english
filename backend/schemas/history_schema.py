@@ -8,9 +8,15 @@ class HistoryItem(BaseModel):
     word_book: str | None
     word_book_id: int | None
     original_sentence: str
+    reconstructed_sentence: str | None = None
     user_answers: dict[str, str] | None
     score: int
     accuracy: int
+    exact_score: int = 0
+    ai_score: int = 0
+    ai_feedback: str | None = None
+    corrected_sentence: str | None = None
+    sentence_is_correct: bool = False
     created_at: str
 
 
