@@ -71,9 +71,7 @@ const emit = defineEmits(['update:book', 'update:sceneText', 'open-history', 'st
         </div>
       </div>
 
-      <div class="chapter-chip">第 14 章</div>
 
-      <button class="icon-button" type="button" title="美音">US</button>
       <button class="icon-button wide" type="button" title="历史记录" @click="emit('open-history')">
         历史
       </button>

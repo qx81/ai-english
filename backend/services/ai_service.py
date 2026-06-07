@@ -1,9 +1,9 @@
-import json
-import re
+from langchain_core.documents import Document
+from langchain_core.output_parsers import JsonOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 
-import httpx
-
-from config import get_settings
+from services.langchain_client import get_chat_model
+from services.word_retrieval_service import format_documents_as_context, format_words_as_context
 
 
 def generate_sentence_with_ai(
@@ -14,74 +14,59 @@ def generate_sentence_with_ai(
     target_words: list[str],
     retrieved_words: list[dict] | None = None,
 ) -> dict | None:
-    settings = get_settings()
-    if not settings.ai_api_key:
+    context_words = retrieved_words or build_retrieved_words_from_targets(target_words)
+    return generate_sentence_from_context_with_ai(
+        scene_name=scene_name,
+        scene_prompt=scene_prompt,
+        word_book_name=word_book_name,
+        retrieved_words_text=format_words_as_context(context_words),
+    )
+
+
+def generate_sentence_from_documents_with_ai(
+    *,
+    scene_name: str,
+    scene_prompt: str,
+    word_book_name: str,
+    documents: list[Document],
+) -> dict | None:
+    return generate_sentence_from_context_with_ai(
+        scene_name=scene_name,
+        scene_prompt=scene_prompt,
+        word_book_name=word_book_name,
+        retrieved_words_text=format_documents_as_context(documents),
+    )
+
+
+def generate_sentence_from_context_with_ai(
+    *,
+    scene_name: str,
+    scene_prompt: str,
+    word_book_name: str,
+    retrieved_words_text: str,
+) -> dict | None:
+    llm = get_chat_model(temperature=0.7)
+    if llm is None:
         print("AI sentence generation skipped: AI_API_KEY is missing.")
         return None
 
-    prompt = build_prompt(
-        scene_text=scene_prompt or scene_name,
-        word_book_name=word_book_name,
-        retrieved_words=retrieved_words or build_retrieved_words_from_targets(target_words),
-    )
-
-    try:
-        response = httpx.post(
-            f"{settings.ai_base_url.rstrip('/')}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {settings.ai_api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": settings.ai_model,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": "You are a precise English teaching assistant. Return valid JSON only.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": 0.7,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=settings.ai_timeout_seconds,
-        )
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        payload = parse_json_payload(content)
-        sentence = payload.get("sentence")
-        if isinstance(sentence, str) and sentence.strip():
-            used_words = payload.get("used_words")
-            translation = payload.get("translation")
-            return {
-                "sentence": sentence.strip(),
-                "translation": translation.strip() if isinstance(translation, str) else "",
-                "used_words": used_words if isinstance(used_words, list) else [],
-            }
-        print("AI sentence generation failed: response JSON has no sentence.")
-    except httpx.HTTPStatusError as exc:
-        print(f"AI sentence generation failed: HTTP {exc.response.status_code} {exc.response.text}")
-    except httpx.TimeoutException:
-        print(f"AI sentence generation failed: request timed out after {settings.ai_timeout_seconds}s.")
-    except Exception as exc:
-        print(f"AI sentence generation failed: {exc.__class__.__name__}: {exc}")
-
-    return None
-
-
-def build_prompt(*, scene_text: str, word_book_name: str, retrieved_words: list[dict]) -> str:
-    return f"""你是一个英语教学助手。
-
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "You are a precise English teaching assistant. Return valid JSON only.",
+            ),
+            (
+                "user",
+                """
 请根据用户输入的场景和检索到的词库单词，生成一句英文句子，并给出对应的中文翻译。
 
-用户输入场景：
-{scene_text}
+用户输入场景：{scene_text}
 
-词库等级：
-{word_book_name}
+词库等级：{word_book_name}
 
 检索到的词库单词：
-{format_retrieved_words(retrieved_words)}
+{retrieved_words_text}
 
 要求：
 1. 只生成一句英文句子。
@@ -98,32 +83,45 @@ def build_prompt(*, scene_text: str, word_book_name: str, retrieved_words: list[
 {{
   "sentence": "英文句子",
   "translation": "对应的中文翻译",
-  "used_words": ["使用到的词"]
-}}"""
+  "used_words": ["使用到的单词"]
+}}
+""",
+            ),
+        ]
+    )
+
+    parser = JsonOutputParser()
+    chain = prompt | llm.bind(response_format={"type": "json_object"}) | parser
+
+    try:
+        payload = chain.invoke(
+            {
+                "scene_text": scene_prompt or scene_name,
+                "word_book_name": word_book_name,
+                "retrieved_words_text": retrieved_words_text,
+            }
+        )
+
+        sentence = payload.get("sentence")
+        if isinstance(sentence, str) and sentence.strip():
+            used_words = payload.get("used_words")
+            translation = payload.get("translation")
+            return {
+                "sentence": sentence.strip(),
+                "translation": translation.strip() if isinstance(translation, str) else "",
+                "used_words": used_words if isinstance(used_words, list) else [],
+            }
+
+        print("AI sentence generation failed: response JSON has no sentence.")
+    except Exception as exc:
+        print(f"AI sentence generation failed: {exc.__class__.__name__}: {exc}")
+
+    return None
 
 
 def format_retrieved_words(retrieved_words: list[dict]) -> str:
-    if not retrieved_words:
-        return "无"
-
-    lines = []
-    for item in retrieved_words:
-        lines.append(
-            f"- {item.get('word', '')}: {item.get('meaning') or ''} "
-            f"(difficulty: {item.get('difficulty', '')}, example: {item.get('example') or ''})"
-        )
-    return "\n".join(lines)
+    return format_words_as_context(retrieved_words)
 
 
 def build_retrieved_words_from_targets(target_words: list[str]) -> list[dict]:
     return [{"word": word} for word in target_words]
-
-
-def parse_json_payload(content: str) -> dict:
-    try:
-        return json.loads(content)
-    except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", content, re.DOTALL)
-        if not match:
-            raise
-        return json.loads(match.group(0))

@@ -765,10 +765,11 @@ button {
 }
 
 .stats-panel {
-  position: fixed;
-  right: max(34px, calc((100vw - 1080px) / 2));
-  bottom: 46px;
-  left: max(34px, calc((100vw - 1080px) / 2));
+  position: relative;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 18px;

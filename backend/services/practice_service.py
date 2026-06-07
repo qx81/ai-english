@@ -8,7 +8,8 @@ from models.scene import ScenePrompt
 from models.word import Word
 from models.word_book import WordBook
 from services.ai_grading_service import grade_sentence_by_ai
-from services.sentence_service import build_sentence, reconstruct_sentence, tokenize_sentence
+from services.sentence_rag_service import generate_sentence_with_rag_context
+from services.sentence_service import build_sentence, normalize_used_words, reconstruct_sentence, tokenize_sentence
 from services.word_retrieval_service import retrieve_words_by_scene
 
 
@@ -31,16 +32,23 @@ def generate_practice(
         raise HTTPException(status_code=404, detail="词库不存在")
 
     effective_scene_text = normalized_scene_text or scene.name
-    retrieved_words = retrieve_words_for_generation(db, effective_scene_text, word_book_id)
-    target_words = select_target_words(retrieved_words)
-
-    sentence, chinese_sentence, generation_source, used_words = build_sentence(
-        scene_name=effective_scene_text,
-        scene_prompt=effective_scene_text,
+    sentence_result = build_sentence_with_rag(
+        scene_text=effective_scene_text,
+        word_book_id=word_book_id,
         word_book_name=word_book.name,
-        target_words=target_words,
-        retrieved_words=retrieved_words,
     )
+    if sentence_result:
+        sentence, chinese_sentence, generation_source, used_words, retrieved_words = sentence_result
+    else:
+        retrieved_words = retrieve_words_for_generation(db, effective_scene_text, word_book_id)
+        target_words = select_target_words(retrieved_words)
+        sentence, chinese_sentence, generation_source, used_words = build_sentence(
+            scene_name=effective_scene_text,
+            scene_prompt=effective_scene_text,
+            word_book_name=word_book.name,
+            target_words=target_words,
+            retrieved_words=retrieved_words,
+        )
     display_tokens, blank_answers = tokenize_sentence(sentence)
 
     record = PracticeRecord(
@@ -60,6 +68,35 @@ def generate_practice(
     record.chinese_sentence = chinese_sentence
     record.generation_source = generation_source
     return record
+
+
+def build_sentence_with_rag(
+    *,
+    scene_text: str,
+    word_book_id: int,
+    word_book_name: str,
+) -> tuple[str, str, str, list[str], list[dict]] | None:
+    try:
+        ai_result, retrieved_words = generate_sentence_with_rag_context(
+            scene_text=scene_text,
+            word_book_id=word_book_id,
+            word_book_name=word_book_name,
+            top_k=10,
+        )
+    except Exception as exc:
+        print(f"RAG sentence generation failed, using legacy generation: {exc.__class__.__name__}")
+        return None
+
+    if not ai_result:
+        return None
+
+    return (
+        ai_result["sentence"],
+        ai_result.get("translation", ""),
+        "langchain_rag",
+        normalize_used_words(ai_result.get("used_words")),
+        retrieved_words,
+    )
 
 
 def retrieve_words_for_generation(db: Session, scene_text: str, word_book_id: int) -> list[dict]:

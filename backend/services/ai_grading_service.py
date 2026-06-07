@@ -1,9 +1,7 @@
-import json
-import re
+from langchain_core.output_parsers import JsonOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 
-import httpx
-
-from config import get_settings
+from services.langchain_client import get_chat_model
 
 
 DEFAULT_AI_GRADING_RESULT = {
@@ -21,69 +19,27 @@ async def grade_sentence_by_ai(
     scene_name: str,
     word_book_name: str,
 ) -> dict:
-    settings = get_settings()
-    if not settings.ai_api_key:
+    llm = get_chat_model(temperature=0.2)
+    if llm is None:
         return build_default_result(original_sentence)
 
-    prompt = build_grading_prompt(
-        original_sentence=original_sentence,
-        reconstructed_sentence=reconstructed_sentence,
-        scene_name=scene_name,
-        word_book_name=word_book_name,
-    )
-
-    try:
-        async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
-            response = await client.post(
-                f"{settings.ai_base_url.rstrip('/')}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.ai_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.ai_model,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": "You are a careful English teacher. Return valid JSON only.",
-                        },
-                        {"role": "user", "content": prompt},
-                    ],
-                    "temperature": 0.2,
-                    "response_format": {"type": "json_object"},
-                },
-            )
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        payload = parse_json_payload(content)
-        return normalize_ai_result(payload, original_sentence)
-    except httpx.HTTPStatusError as exc:
-        print(f"AI grading failed: HTTP {exc.response.status_code} {exc.response.text}")
-    except httpx.TimeoutException:
-        print(f"AI grading failed: request timed out after {settings.ai_timeout_seconds}s.")
-    except Exception as exc:
-        print(f"AI grading failed: {exc.__class__.__name__}: {exc}")
-
-    return build_default_result(original_sentence)
-
-
-def build_grading_prompt(
-    *,
-    original_sentence: str,
-    reconstructed_sentence: str,
-    scene_name: str,
-    word_book_name: str,
-) -> str:
-    return f"""你是一个英语老师，请判断学生填写后的英文句子是否正确。
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "You are a careful English teacher. Return valid JSON only.",
+            ),
+            (
+                "user",
+                """
+请判断学生填写后的英文句子是否正确。
 
 场景：{scene_name}
 词库等级：{word_book_name}
 
-标准句子：
-{original_sentence}
+标准句子：{original_sentence}
 
-学生填写后的句子：
-{reconstructed_sentence}
+学生填写后的句子：{reconstructed_sentence}
 
 请你判断学生句子是否：
 1. 语法基本正确
@@ -106,7 +62,29 @@ def build_grading_prompt(
   "ai_score": 85,
   "ai_feedback": "你的句子整体正确，意思和标准句子基本一致，但表达可以更自然一些。",
   "corrected_sentence": "I would like to reserve a room for tonight."
-}}"""
+}}
+""",
+            ),
+        ]
+    )
+
+    parser = JsonOutputParser()
+    chain = prompt | llm.bind(response_format={"type": "json_object"}) | parser
+
+    try:
+        payload = await chain.ainvoke(
+            {
+                "original_sentence": original_sentence,
+                "reconstructed_sentence": reconstructed_sentence,
+                "scene_name": scene_name,
+                "word_book_name": word_book_name,
+            }
+        )
+        return normalize_ai_result(payload, original_sentence)
+    except Exception as exc:
+        print(f"AI grading failed: {exc.__class__.__name__}: {exc}")
+
+    return build_default_result(original_sentence)
 
 
 def normalize_ai_result(payload: dict, original_sentence: str) -> dict:
@@ -130,13 +108,3 @@ def build_default_result(original_sentence: str) -> dict:
         **DEFAULT_AI_GRADING_RESULT,
         "corrected_sentence": original_sentence,
     }
-
-
-def parse_json_payload(content: str) -> dict:
-    try:
-        return json.loads(content)
-    except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", content, re.DOTALL)
-        if not match:
-            raise
-        return json.loads(match.group(0))
