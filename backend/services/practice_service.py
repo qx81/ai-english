@@ -8,6 +8,7 @@ from models.scene import ScenePrompt
 from models.word import Word
 from models.word_book import WordBook
 from services.ai_grading_service import grade_sentence_by_ai
+from services.prompt_security_service import validate_scene_text
 from services.sentence_rag_service import generate_sentence_with_rag_context
 from services.sentence_service import build_sentence, normalize_used_words, reconstruct_sentence, tokenize_sentence
 from services.word_retrieval_service import retrieve_words_by_scene
@@ -31,7 +32,7 @@ def generate_practice(
     if word_book is None:
         raise HTTPException(status_code=404, detail="词库不存在")
 
-    effective_scene_text = normalized_scene_text or scene.name
+    effective_scene_text = validate_scene_text(normalized_scene_text or scene.name)
     sentence_result = build_sentence_with_rag(
         scene_text=effective_scene_text,
         word_book_id=word_book_id,

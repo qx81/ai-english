@@ -1,6 +1,6 @@
 from datetime import datetime, time
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session
 
@@ -82,6 +82,20 @@ def list_history(
             for record in records
         ],
     }
+
+@router.delete("/{record_id}")
+def delete_history(
+    record_id: int,
+    db: Session = Depends(get_db),
+):
+    record = db.get(PracticeRecord, record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Practice record not found")
+    db.delete(record)
+    db.commit()
+    return {"message": "deleted"}
+
+
 
 
 def parse_date(value: str):

@@ -1004,6 +1004,7 @@ button {
 }
 
 .history-item {
+  position: relative;
   overflow: hidden;
   padding: 0;
   border: 1px solid rgba(139, 144, 255, 0.13);
@@ -1023,10 +1024,16 @@ button {
   display: block;
   width: 100%;
   border: 0;
-  padding: 18px;
+  padding: 18px 82px 18px 18px;
   background: transparent;
   color: inherit;
   text-align: left;
+}
+
+.history-card-button:focus-visible,
+.history-delete-button:focus-visible {
+  outline: 2px solid rgba(126, 120, 255, 0.7);
+  outline-offset: -2px;
 }
 
 .history-topline,
@@ -1038,9 +1045,43 @@ button {
 }
 
 .history-topline span {
+  min-width: 0;
   color: var(--violet);
   font-size: 13px;
   font-weight: 900;
+}
+
+.history-word-book {
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-delete-button {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  min-height: 28px;
+  border: 1px solid rgba(255, 126, 157, 0.22);
+  border-radius: 8px;
+  padding: 0 9px;
+  background: rgba(255, 126, 157, 0.08);
+  color: #ffc6d2;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.history-delete-button:hover:not(:disabled),
+.history-delete-button:focus-visible {
+  border-color: rgba(255, 126, 157, 0.46);
+  background: rgba(255, 126, 157, 0.14);
+  color: #ffe8ee;
+}
+
+.history-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.58;
 }
 
 .history-item p {

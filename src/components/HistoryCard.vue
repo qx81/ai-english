@@ -8,9 +8,13 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  deleting: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-defineEmits(['toggle'])
+defineEmits(['toggle', 'delete'])
 </script>
 
 <template>
@@ -18,7 +22,7 @@ defineEmits(['toggle'])
     <button class="history-card-button" type="button" @click="$emit('toggle')">
       <div class="history-topline">
         <span>{{ record.scene }}</span>
-        <span>{{ record.word_book }}</span>
+        <span class="history-word-book">{{ record.word_book }}</span>
       </div>
       <p>{{ record.original_sentence }}</p>
       <div class="history-foot">
@@ -26,6 +30,16 @@ defineEmits(['toggle'])
         <span>正确率 {{ record.accuracy ?? record.score }}%</span>
         <span>{{ record.created_at }}</span>
       </div>
+    </button>
+
+    <button
+      class="history-delete-button"
+      type="button"
+      title="删除记录"
+      :disabled="deleting"
+      @click="$emit('delete')"
+    >
+      {{ deleting ? '删除中' : '删除' }}
     </button>
 
     <div v-if="expanded" class="history-detail">

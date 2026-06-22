@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { getHistory } from '../api/history'
+import { deleteHistory, getHistory } from '../api/history'
 import HistoryCard from './HistoryCard.vue'
 import HistoryFilters from './HistoryFilters.vue'
 
@@ -36,6 +36,7 @@ const localLoading = ref(false)
 const errorMessage = ref('')
 const localRecords = ref([])
 const expandedId = ref(null)
+const deletingIds = ref(new Set())
 const filters = reactive(createEmptyFilters())
 
 const isLoading = computed(() => props.loading || localLoading.value)
@@ -120,6 +121,35 @@ function toggleRecord(recordId) {
   expandedId.value = expandedId.value === recordId ? null : recordId
 }
 
+async function deleteRecord(recordId) {
+  if (deletingIds.value.has(recordId)) {
+    return
+  }
+
+  const confirmed = window.confirm('确定要删除这条历史记录吗？')
+  if (!confirmed) {
+    return
+  }
+
+  deletingIds.value = new Set(deletingIds.value).add(recordId)
+  errorMessage.value = ''
+
+  try {
+    await deleteHistory(recordId)
+    if (expandedId.value === recordId) {
+      expandedId.value = null
+    }
+    const nextPage = localRecords.value.length === 1 && page.value > 1 ? page.value - 1 : page.value
+    await loadHistory(nextPage)
+  } catch (error) {
+    errorMessage.value = error?.message || '删除历史记录失败'
+  } finally {
+    const nextDeletingIds = new Set(deletingIds.value)
+    nextDeletingIds.delete(recordId)
+    deletingIds.value = nextDeletingIds
+  }
+}
+
 function normalizeHistoryList(list) {
   return list.map((item) => ({
     record_id: item.record_id ?? item.id,
@@ -177,7 +207,9 @@ function normalizeHistoryList(list) {
           :key="record.record_id"
           :record="record"
           :expanded="expandedId === record.record_id"
+          :deleting="deletingIds.has(record.record_id)"
           @toggle="toggleRecord(record.record_id)"
+          @delete="deleteRecord(record.record_id)"
         />
       </div>
 

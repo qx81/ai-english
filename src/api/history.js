@@ -11,3 +11,7 @@ export function getHistory(params = {}) {
 
   return request.get('/api/history', { params: cleanedParams })
 }
+
+export function deleteHistory(recordId) {
+  return request.delete(`/api/history/${recordId}`)
+}
